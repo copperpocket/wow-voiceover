@@ -16,6 +16,14 @@ local defaults = {
             HidePortrait = false,
             HideFrame = false,
         },
+        -- Dialogue text panel (TextDisplay.lua). Behaviour flags only.
+        -- Cosmetic values (fonts, colors, padding, anchors) live in the
+        -- CONFIG table at the top of TextDisplay.lua.
+        TextDisplay = {
+            Enabled = true,     -- Master switch for the text panel
+            Paging = true,      -- Reveal one paragraph at a time
+            ShowTitle = false,  -- Gold quest title / gossip option header
+        },
         Audio = {
             GossipFrequency = Enums.GossipFrequency.OncePerQuestNPC,
             SoundChannel = Enums.SoundChannel.Master,
@@ -72,7 +80,7 @@ function Addon:OnInitialize()
 
     self:RegisterEvent("ADDON_LOADED")
     self:RegisterEvent("QUEST_DETAIL")
-    -- self:RegisterEvent("QUEST_PROGRESS")
+    self:RegisterEvent("QUEST_PROGRESS")
     self:RegisterEvent("QUEST_COMPLETE")
     self:RegisterEvent("QUEST_GREETING")
     self:RegisterEvent("QUEST_FINISHED")
@@ -204,11 +212,18 @@ function Addon:QUEST_DETAIL()
     local questID = GetQuestID()
     local questTitle = GetTitleText()
     local questText = GetQuestText()
+
     local guid = Utils:GetNPCGUID()
     local targetName = Utils:GetNPCName()
 
+
     if not questID or questID == 0 then
-        return
+    -- Try fallback: look up by quest title
+    	if DataModules and DataModules.GetQuestIDByTitle then
+    		questID = DataModules:GetQuestIDByTitle(questTitle)
+    	else
+    		return
+    	end
     end
 
     -- Can happen if the player interacted with an NPC while having main menu or options opened
@@ -221,7 +236,7 @@ function Addon:QUEST_DETAIL()
     end
 
     local type = guid and Utils:GetGUIDType(guid)
-    if type == Enums.GUID.Item then
+    if type == Enums.GUID.Item or Enums.GUID.GameObject then
         -- Allow quests started from items to have VO, book icon will be displayed for them
     elseif not type or not Enums.GUID:CanHaveID(type) then
         -- If the quest is started by something that we cannot extract the ID of (e.g. Player, when sharing a quest) - try to fallback to a questgiver from a module's database
@@ -231,7 +246,6 @@ function Addon:QUEST_DETAIL()
         targetName = id and DataModules:GetObjectName(type, id) or targetName or "Unknown Name"
     end
 
-    -- print("QUEST_DETAIL", questID, questTitle);
     ---@type SoundData
     local soundData = {
         event = Enums.SoundEvent.QuestAccept,
@@ -246,6 +260,40 @@ function Addon:QUEST_DETAIL()
     SoundQueue:AddSoundToQueue(soundData)
 end
 
+function Addon:QUEST_PROGRESS()
+    local questID = GetQuestID()
+    local questTitle = GetTitleText()
+    local questText = GetProgressText()
+    local guid = Utils:GetNPCGUID()
+    local targetName = Utils:GetNPCName()
+
+    if not questID or questID == 0 then
+        return
+    end
+    -- Can happen if the player interacted with an NPC while having main menu or options opened
+    if not guid and not targetName then
+        return
+    end
+
+    if Addon.db.char.RecentQuestTitleToID and questID ~= 0 then
+        Addon.db.char.RecentQuestTitleToID[questTitle] = questID
+    end
+
+    ---@type SoundData
+    local soundData = {
+        event = Enums.SoundEvent.QuestProgress,
+        questID = questID,
+        name = targetName,
+        title = questTitle,
+        text = questText,
+        unitGUID = guid,
+        unitIsObjectOrItem = Utils:IsNPCObjectOrItem(),
+        addedCallback = QuestSoundDataAdded,
+    }
+    SoundQueue:AddSoundToQueue(soundData)
+end
+
+
 function Addon:QUEST_COMPLETE()
     local questID = GetQuestID()
     local questTitle = GetTitleText()
@@ -256,7 +304,6 @@ function Addon:QUEST_COMPLETE()
     if not questID or questID == 0 then
         return
     end
-
     -- Can happen if the player interacted with an NPC while having main menu or options opened
     if not guid and not targetName then
         return
@@ -266,7 +313,6 @@ function Addon:QUEST_COMPLETE()
         Addon.db.char.RecentQuestTitleToID[questTitle] = questID
     end
 
-    -- print("QUEST_COMPLETE", questID, questTitle);
     ---@type SoundData
     local soundData = {
         event = Enums.SoundEvent.QuestComplete,
@@ -346,6 +392,7 @@ function Addon:GOSSIP_SHOW()
     end
 
     local play, npcKey = self:ShouldPlayGossip(guid, gossipText)
+
     if not play then
         return
     end

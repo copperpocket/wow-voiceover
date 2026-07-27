@@ -219,6 +219,64 @@ local GeneralTab =
                 },
             },
         },
+        TextDisplay = {
+            type = "group",
+            order = 3.5, -- Sits between the Frame group (3) and the Audio group (4)
+            inline = true,
+            name = "Dialogue Text",
+            -- The text panel is a child of the main frame, so it cannot show
+            -- while the frame is hidden entirely.
+            disabled = function(info) return Addon.db.profile.SoundQueueUI.HideFrame end,
+            args = {
+                TextEnabled = {
+                    type = "toggle",
+                    order = 1,
+                    width = 1.25,
+                    name = "Show Dialogue Text",
+                    desc = "Display the quest or gossip text being read aloud in a panel attached to the VoiceOver frame.",
+                    get = function(info) return Addon.db.profile.TextDisplay.Enabled end,
+                    set = function(info, value)
+                        Addon.db.profile.TextDisplay.Enabled = value
+                        TextDisplay:ForceRefresh()
+                    end,
+                },
+                LineBreak1 = { type = "description", name = "", order = 2 },
+                TextPaging = {
+                    type = "toggle",
+                    order = 3,
+                    width = 1.5,
+                    name = "Reveal One Paragraph at a Time",
+                    desc = "Pages the text in sync with the audio instead of showing all of it at once.\n\n" ..
+                            Utils:ColorizeText("Page timing is estimated from the length of the sound file. " ..
+                                "The game client provides no way to read the actual playback position.",
+                                GRAY_FONT_COLOR_CODE),
+                    disabled = function(info)
+                        return Addon.db.profile.SoundQueueUI.HideFrame or not Addon.db.profile.TextDisplay.Enabled
+                    end,
+                    get = function(info) return Addon.db.profile.TextDisplay.Paging end,
+                    set = function(info, value)
+                        Addon.db.profile.TextDisplay.Paging = value
+                        TextDisplay:ForceRefresh()
+                    end,
+                },
+                TextShowTitle = {
+                    type = "toggle",
+                    order = 4,
+                    width = 1.25,
+                    name = "Show Quest Title Header",
+                    desc = "Display the quest title, or the gossip option you selected, above the dialogue text.",
+                    disabled = function(info)
+                        return Addon.db.profile.SoundQueueUI.HideFrame or not Addon.db.profile.TextDisplay.Enabled
+                    end,
+                    get = function(info) return Addon.db.profile.TextDisplay.ShowTitle end,
+                    set = function(info, value)
+                        Addon.db.profile.TextDisplay.ShowTitle = value
+                        TextDisplay:ForceRefresh()
+                    end,
+                },
+            },
+        },
+
         Audio = {
             type = "group",
             order = 4,
